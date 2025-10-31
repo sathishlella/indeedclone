@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JobFinder — Lite Demo</title>
+  <style>
+    /* Simple, clean Indeed-like styling (no logos or trademarked content) */
+    :root{
+      --blue:#0b66c3;
+      --muted:#6b7280;
+      --bg:#f4f6f8;
+      --card:#fff;
+      --radius:10px;
+      --shadow: 0 6px 18px rgba(15,23,42,0.08);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:#0f1724}
+    .container{max-width:1100px;margin:28px auto;padding:20px}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+    .brand{font-weight:700;font-size:22px;color:var(--blue)}
+    .search-bar{display:flex;gap:12px;flex:1}
+    .search-bar input{padding:12px 14px;border-radius:8px;border:1px solid #d1d5db;background:#fff;box-shadow:none;outline:none;width:100%}
+    .btn{background:var(--blue);color:#fff;padding:10px 14px;border-radius:8px;border:0;cursor:pointer}
+    .btn.ghost{background:transparent;color:var(--blue);border:1px solid #cfe3fb}
+    main{display:flex;gap:20px}
+    .left{flex:1}
+    .right{width:330px}
+    .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);margin-bottom:14px}
+    .job-title{font-size:16px;font-weight:700;margin:0}
+    .company{color:var(--muted);font-size:13px;margin-top:6px}
+    .meta{color:var(--muted);font-size:13px;margin-top:8px;display:flex;gap:8px;flex-wrap:wrap}
+    .apply-btn{margin-top:12px;padding:10px 12px;border-radius:8px;border:0;background:#07a25b;color:#fff;cursor:pointer}
+    .small{font-size:12px;color:var(--muted)}
+    .filter-row{display:flex;gap:10px;align-items:center;margin-bottom:14px}
+    .pill{padding:8px 10px;background:#eef7ff;border-radius:999px;color:var(--blue);font-weight:600}
+    /* Login modal */
+    .overlay{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:50}
+    .login-card{background:var(--card);padding:20px;border-radius:12px;width:360px;box-shadow:var(--shadow)}
+    .field{display:flex;flex-direction:column;margin-bottom:10px}
+    label{font-size:13px;margin-bottom:6px;color:var(--muted)}
+    input[type="text"],input[type="password"],textarea{padding:10px;border-radius:8px;border:1px solid #e6eaf0}
+    .muted{color:var(--muted);font-size:13px}
+    /* Apply modal / wizard */
+    .modal{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:60}
+    .apply-modal{width:720px;background:var(--card);border-radius:12px;padding:18px;box-shadow:var(--shadow);max-height:92vh;overflow:auto}
+    .steps{display:flex;gap:8px;margin-bottom:12px}
+    .step{flex:1;padding:8px;border-radius:8px;background:#f6faf8;text-align:center;font-weight:600}
+    .step.active{background:#07a25b;color:#fff}
+    .resume-area{border:1px dashed #e6eef0;padding:12px;border-radius:8px;margin-top:8px}
+    .success{padding:10px;border-radius:8px;background:#ecfdf5;color:#065f46;margin-top:10px}
+    footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+    /* Responsive */
+    @media (max-width:900px){
+      main{flex-direction:column}
+      .right{width:100%}
+      .apply-modal{width:92%}
+    }
+    .job-actions{display:flex;gap:8px;align-items:center}
+    .tag{background:#eef2ff;color:#3730a3;padding:6px 8px;border-radius:6px;font-weight:600;font-size:12px}
+    .applied-badge{background:#fff3cd;color:#664d03;padding:6px 8px;border-radius:8px;font-size:13px;border:1px solid #ffe69c}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">JobFinder (Lite demo)</div>
+      <div class="search-bar card">
+        <input id="qTitle" placeholder="Job title, keywords, or company" />
+        <input id="qLoc" placeholder="City or zip (e.g., Remote, Bangalore)" style="width:220px" />
+        <button class="btn" id="searchBtn">Search</button>
+        <button class="btn ghost" id="resetBtn">Reset</button>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <div class="pill small">Demo: static</div>
+        <button class="btn" id="loginBtn">Login</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="left">
+        <div class="filter-row">
+          <div class="small">Showing <span id="count"></span> demo jobs</div>
+          <div style="flex:1"></div>
+          <div class="small">Sort:</div>
+          <select id="sort" style="padding:8px;border-radius:8px;border:1px solid #e6eef0">
+            <option value="relevance">Relevance</option>
+            <option value="newest">Newest</option>
+          </select>
+        </div>
+
+        <div id="jobsList">
+          <!-- Jobs render here -->
+        </div>
+      </section>
+
+      <aside class="right">
+        <div class="card">
+          <div style="font-weight:700">Saved searches</div>
+          <div class="small" style="margin-top:8px">Add a saved search in this demo by performing a search.</div>
+          <div id="savedSearches" style="margin-top:12px"></div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700">Profile</div>
+          <div class="small" style="margin-top:8px">Login to see your profile and past applications.</div>
+          <div id="profileArea" style="margin-top:10px"></div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700">About</div>
+          <div class="small" style="margin-top:8px">
+            This is a single-file static demo that imitates the job search & apply UX (search, job cards, multi-step application). No backend — everything is stored locally in your browser.
+          </div>
+        </div>
+      </aside>
+    </main>
+
+    <footer>
+      Demo site — single HTML file. Login with username <code>sat12</code> and password <code>sathish</code>.
+    </footer>
+  </div>
+
+  <!-- Login Overlay -->
+  <div id="loginOverlay" class="overlay" style="display:none">
+    <div class="login-card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div style="font-weight:700">Sign in</div>
+        <button onclick="toggleLogin(false)" class="btn ghost" style="padding:6px 8px">Close</button>
+      </div>
+      <p class="muted" style="margin-top:8px">Use demo credentials provided by the owner.</p>
+      <div style="margin-top:8px">
+        <div class="field">
+          <label>Username</label>
+          <input id="loginUser" type="text" placeholder="username" />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input id="loginPass" type="password" placeholder="password" />
+        </div>
+        <div style="display:flex;gap:8px;justify-content:flex-end">
+          <button class="btn ghost" onclick="toggleLogin(false)">Cancel</button>
+          <button class="btn" onclick="doLogin()">Sign in</button>
+        </div>
+        <p class="muted" style="margin-top:10px">
+          Demo credentials: <strong>sat12</strong> / <strong>sathish</strong>
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Apply Modal -->
+  <div id="applyModal" class="modal" style="display:none">
+    <div class="apply-modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <div style="font-weight:800" id="applyJobTitle">Apply</div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div class="small muted" id="applyJobCompany"></div>
+          <button class="btn ghost" onclick="closeApply()">Close</button>
+        </div>
+      </div>
+
+      <div class="steps" id="applyStepsUI">
+        <div class="step active" data-step="1">1. Contact</div>
+        <div class="step" data-step="2">2. Resume</div>
+        <div class="step" data-step="3">3. Questions</div>
+        <div class="step" data-step="4">4. Review</div>
+      </div>
+
+      <div id="applyStepContent" class="card" style="padding:18px"></div>
+
+      <div style="display:flex;justify-content:space-between;margin-top:12px">
+        <div>
+          <button class="btn ghost" id="backStep" onclick="changeStep(-1)" disabled>Back</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn ghost" id="saveDraft" onclick="saveDraft()">Save draft</button>
+          <button class="btn" id="nextStep" onclick="changeStep(1)">Next</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /***********************************************
+     * Demo data & simple single-file app behavior
+     ***********************************************/
+    const DEMO_USERNAME = 'sat12';
+    const DEMO_PASSWORD = 'sathish';
+
+    // Some demo jobs (id, title, company, location, type, posted)
+    const JOBS = [
+      { id: 'j1', title: 'Frontend Engineer', company: 'Aurora Tech', location: 'Bangalore, IN (Remote)', type:'Full-time', posted: daysAgo(2), salary: '₹12 - 18 LPA', desc: 'Build performant user interfaces with modern JS frameworks.'},
+      { id: 'j2', title: 'Backend Engineer (Node.js)', company: 'NexaCloud', location: 'Mumbai, IN', type:'Full-time', posted: daysAgo(5), salary: '₹15 - 22 LPA', desc: 'Design APIs and work on microservices.'},
+      { id: 'j3', title: 'Product Manager', company: 'BrightWave', location: 'Remote', type:'Contract', posted: daysAgo(1), salary: '₹10 - 16 LPA', desc: 'Lead product efforts and work with cross-functional teams.'},
+      { id: 'j4', title: 'UX/UI Designer', company: 'PixelCraft', location: 'Hyderabad, IN', type:'Full-time', posted: daysAgo(9), salary: '₹8 - 14 LPA', desc: 'Design beautiful, accessible user experiences.'},
+      { id: 'j5', title: 'Data Analyst', company: 'Insight Labs', location: 'Chennai, IN', type:'Part-time', posted: daysAgo(12), salary: '₹6 - 9 LPA', desc: 'Perform data analysis and reporting.'},
+      { id: 'j6', title: 'DevOps Engineer', company: 'CloudPort', location: 'Remote', type:'Full-time', posted: daysAgo(3), salary: '₹14 - 20 LPA', desc: 'Manage CI/CD, infra as code, and monitoring.'}
+    ];
+
+    function daysAgo(n){ const d = new Date(); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10); }
+
+    // Local storage keys
+    const LS = {
+      loggedIn: 'jf_loggedin',
+      user: 'jf_user',
+      applications: 'jf_applications', // array of apps
+      drafts: 'jf_drafts'
+    };
+
+    // Simple app state
+    let state = {
+      user: null, // {username}
+      jobs: JOBS.slice(),
+      currentApply: null, // job id
+      applyStep: 1,
+      applyForm: {} // dynamic form
+    };
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', ()=>{
+      if (localStorage.getItem(LS.loggedIn) === '1') {
+        state.user = JSON.parse(localStorage.getItem(LS.user) || '{"username":"sat12"}');
+        updateProfileUI();
+      }
+      renderJobs();
+      document.getElementById('searchBtn').addEventListener('click', doSearch);
+      document.getElementById('resetBtn').addEventListener('click', resetSearch);
+      document.getElementById('loginBtn').addEventListener('click', ()=>toggleLogin(true));
+      document.getElementById('sort').addEventListener('change', ()=>{
+        renderJobs();
+      });
+    });
+
+    /***********************
+     * Login logic
+     ***********************/
+    function toggleLogin(show){
+      document.getElementById('loginOverlay').style.display = show ? 'flex' : 'none';
+      if(show){
+        document.getElementById('loginUser').value = '';
+        document.getElementById('loginPass').value = '';
+      }
+    }
+    function doLogin(){
+      const u = document.getElementById('loginUser').value.trim();
+      const p = document.getElementById('loginPass').value;
+      if(u === DEMO_USERNAME && p === DEMO_PASSWORD){
+        state.user = { username: u, fullName: 'Demo User', email: 'demo@example.com' };
+        localStorage.setItem(LS.loggedIn,'1');
+        localStorage.setItem(LS.user, JSON.stringify(state.user));
+        toggleLogin(false);
+        updateProfileUI();
+        alert('Signed in as ' + u);
+      } else {
+        alert('Invalid demo credentials. Use: sat12 / sathish');
+      }
+    }
+    function doLogout(){
+      state.user = null;
+      localStorage.removeItem(LS.loggedIn);
+      localStorage.removeItem(LS.user);
+      updateProfileUI();
+      alert('Logged out');
+    }
+
+    function updateProfileUI(){
+      const area = document.getElementById('profileArea');
+      area.innerHTML = '';
+      if(state.user){
+        area.innerHTML = '<div style="font-weight:700">'+escapeHtml(state.user.fullName || state.user.username)+'</div>'
+          +'<div class="small" style="margin-top:6px">'+(state.user.email || 'demo@example.com')+'</div>'
+          +'<div style="margin-top:8px"><button class="btn ghost" onclick="viewApplications()">My applications</button> <button class="btn" onclick="doLogout()">Logout</button></div>';
+      } else {
+        area.innerHTML = '<div class="muted">Not signed in.</div><div style="margin-top:8px"><button class="btn" onclick="toggleLogin(true)">Sign in</button></div>';
+      }
+    }
+
+    /***********************
+     * Job rendering & search
+     ***********************/
+    function renderJobs(list){
+      const jobs = list || state.jobs;
+      const container = document.getElementById('jobsList');
+      container.innerHTML = '';
+      document.getElementById('count').innerText = jobs.length;
+      const sort = document.getElementById('sort').value;
+      let sorted = jobs.slice();
+      if(sort === 'newest'){
+        sorted.sort((a,b)=> new Date(b.posted) - new Date(a.posted));
+      }
+      sorted.forEach(job=>{
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:12px">
+            <div style="flex:1">
+              <div class="job-title">${escapeHtml(job.title)}</div>
+              <div class="company">${escapeHtml(job.company)} • ${escapeHtml(job.location)}</div>
+              <div class="meta">
+                <div class="tag">${escapeHtml(job.type)}</div>
+                <div class="small">${escapeHtml(job.salary)}</div>
+                <div class="small">Posted ${escapeHtml(job.posted)}</div>
+              </div>
+              <div class="small" style="margin-top:10px">${escapeHtml(job.desc)}</div>
+            </div>
+            <div style="width:160px;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-start">
+              <div class="job-actions">
+                <button class="apply-btn" onclick="startApply('${job.id}')">Apply</button>
+              </div>
+              <div style="margin-top:8px">
+                <button class="btn ghost" onclick="viewJob('${job.id}')">View</button>
+              </div>
+            </div>
+          </div>
+        `;
+        // Check if user applied to this job
+        const apps = JSON.parse(localStorage.getItem(LS.applications) || '[]');
+        if(state.user && apps.some(a=>a.jobId === job.id && a.username === state.user.username)){
+          const badge = document.createElement('div');
+          badge.className = 'applied-badge';
+          badge.style.marginTop = '10px';
+          badge.innerText = 'You applied — see My applications';
+          card.appendChild(badge);
+        }
+
+        container.appendChild(card);
+      });
+    }
+
+    function viewJob(jobId){
+      const j = JOBS.find(x=>x.id===jobId);
+      if(!j){ alert('Job not found'); return; }
+      alert(`${j.title}\n\nCompany: ${j.company}\nLocation: ${j.location}\nType: ${j.type}\nSalary: ${j.salary}\n\n${j.desc}`);
+    }
+
+    function doSearch(){
+      const title = document.getElementById('qTitle').value.trim().toLowerCase();
+      const loc = document.getElementById('qLoc').value.trim().toLowerCase();
+      let filtered = JOBS.filter(j=>{
+        const matchTitle = !title || (j.title+ ' ' + j.company + ' ' + j.desc).toLowerCase().includes(title);
+        const matchLoc = !loc || j.location.toLowerCase().includes(loc);
+        return matchTitle && matchLoc;
+      });
+      state.jobs = filtered;
+      renderJobs();
+      // save saved searches in right sidebar (very simple)
+      if(title || loc){
+        const saved = JSON.parse(localStorage.getItem('jf_saved_searches')||'[]');
+        const label = (title? title : '*') + ' | ' + (loc? loc : '*');
+        if(!saved.includes(label)){
+          saved.unshift(label);
+          if(saved.length>5) saved.pop();
+          localStorage.setItem('jf_saved_searches', JSON.stringify(saved));
+        }
+        renderSavedSearches();
+      }
+    }
+
+    function resetSearch(){
+      document.getElementById('qTitle').value = '';
+      document.getElementById('qLoc').value = '';
+      state.jobs = JOBS.slice();
+      renderJobs();
+    }
+
+    function renderSavedSearches(){
+      const area = document.getElementById('savedSearches');
+      const saved = JSON.parse(localStorage.getItem('jf_saved_searches')||'[]');
+      area.innerHTML = '';
+      saved.forEach(s=>{
+        const el = document.createElement('div');
+        el.style.display='flex'; el.style.justifyContent='space-between'; el.style.alignItems='center'; el.style.marginTop='6px';
+        el.innerHTML = `<div class="small">${escapeHtml(s)}</div><button class="btn ghost" onclick="useSaved('${escapeHtml(s)}')">Use</button>`;
+        area.appendChild(el);
+      });
+    }
+    renderSavedSearches();
+
+    /***********************
+     * Apply wizard
+     ***********************/
+    function startApply(jobId){
+      if(!state.user){
+        if(confirm('You need to sign in to apply. Sign in now?')){
+          toggleLogin(true);
+        }
+        return;
+      }
+      const job = JOBS.find(j=>j.id===jobId);
+      if(!job){ alert('Job not found'); return; }
+      state.currentApply = jobId;
+      state.applyStep = 1;
+      // initialize form with defaults
+      state.applyForm = {
+        jobId: jobId,
+        username: state.user.username,
+        name: state.user.fullName || '',
+        email: state.user.email || '',
+        phone: '',
+        resumeName: null,
+        resumeData: null,
+        questions: {
+          q1: '',
+          q2: ''
+        }
+      };
+      document.getElementById('applyJobTitle').innerText = job.title;
+      document.getElementById('applyJobCompany').innerText = job.company;
+      document.getElementById('applyModal').style.display = 'flex';
+      renderApplyStep();
+      updateStepsUI();
+    }
+
+    function closeApply(){
+      document.getElementById('applyModal').style.display = 'none';
+      state.currentApply = null;
+      state.applyForm = {};
+    }
+
+    function changeStep(delta){
+      const next = state.applyStep + delta;
+      if(next < 1) return;
+      if(next > 4) {
+        // submit
+        submitApplication();
+        return;
+      }
+      state.applyStep = next;
+      renderApplyStep();
+      updateStepsUI();
+    }
+
+    function updateStepsUI(){
+      const nodes = document.querySelectorAll('#applyStepsUI .step');
+      nodes.forEach(n=>{
+        const s = Number(n.getAttribute('data-step'));
+        n.classList.toggle('active', s === state.applyStep);
+      });
+      document.getElementById('backStep').disabled = state.applyStep === 1;
+      document.getElementById('nextStep').innerText = state.applyStep === 4 ? 'Submit application' : 'Next';
+    }
+
+    function renderApplyStep(){
+      const ct = document.getElementById('applyStepContent');
+      ct.innerHTML = '';
+      if(state.applyStep === 1){
+        ct.innerHTML = `
+          <div style="display:flex;gap:12px">
+            <div style="flex:1">
+              <label class="small">Full name</label>
+              <input id="af_name" type="text" value="${escapeAttr(state.applyForm.name||'')}" />
+            </div>
+            <div style="width:220px">
+              <label class="small">Phone</label>
+              <input id="af_phone" type="text" value="${escapeAttr(state.applyForm.phone||'')}" />
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            <label class="small">Email</label>
+            <input id="af_email" type="text" value="${escapeAttr(state.applyForm.email||'')}" />
+          </div>
+        `;
+      } else if(state.applyStep === 2){
+        ct.innerHTML = `
+          <div style="font-weight:700">Upload resume</div>
+          <div class="muted" style="margin-top:6px">This demo accepts a file locally (not uploaded anywhere).</div>
+          <div class="resume-area" id="resumeArea">
+            <div id="resumeInfo">${state.applyForm.resumeName ? 'Selected: ' + escapeHtml(state.applyForm.resumeName) : 'No resume selected'}</div>
+            <div style="margin-top:8px">
+              <input id="resumeFile" type="file" />
+              <div class="small muted" style="margin-top:8px">You can select a PDF or text file. The file is kept locally in your browser only.</div>
+            </div>
+          </div>
+        `;
+        // Add file input handler after insertion
+        setTimeout(()=> {
+          const f = document.getElementById('resumeFile');
+          f.addEventListener('change', (ev)=>{
+            const file = ev.target.files[0];
+            if(!file) return;
+            const reader = new FileReader();
+            reader.onload = (e)=>{
+              state.applyForm.resumeName = file.name;
+              state.applyForm.resumeData = e.target.result.split(',')[1]; // base64 content (not used elsewhere)
+              document.getElementById('resumeInfo').innerText = 'Selected: ' + file.name;
+            };
+            reader.readAsDataURL(file);
+          });
+        },20);
+      } else if(state.applyStep === 3){
+        ct.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div>
+              <label class="small">Why are you a good fit for this role?</label>
+              <textarea id="q1" rows="4">${escapeHtml(state.applyForm.questions.q1 || '')}</textarea>
+            </div>
+            <div>
+              <label class="small">Any notice period or joining constraints?</label>
+              <input id="q2" value="${escapeAttr(state.applyForm.questions.q2 || '')}" />
+            </div>
+          </div>
+        `;
+      } else if(state.applyStep === 4){
+        // Review
+        ct.innerHTML = `
+          <div style="font-weight:700">Review your application</div>
+          <div style="margin-top:8px">
+            <div class="small"><strong>Name:</strong> ${escapeHtml(state.applyForm.name||'')}</div>
+            <div class="small"><strong>Email:</strong> ${escapeHtml(state.applyForm.email||'')}</div>
+            <div class="small"><strong>Phone:</strong> ${escapeHtml(state.applyForm.phone||'')}</div>
+            <div class="small"><strong>Resume:</strong> ${escapeHtml(state.applyForm.resumeName || 'No resume uploaded')}</div>
+            <div style="margin-top:8px"><strong>Answers:</strong>
+              <div class="small" style="margin-top:6px"><strong>Fit:</strong> ${escapeHtml(state.applyForm.questions.q1 || '(not provided)')}</div>
+              <div class="small" style="margin-top:6px"><strong>Notice:</strong> ${escapeHtml(state.applyForm.questions.q2 || '(not provided)')}</div>
+            </div>
+          </div>
+        `;
+      }
+      // update buttons state
+      document.getElementById('saveDraft').style.display = state.applyStep < 4 ? 'inline-block' : 'none';
+    }
+
+    function saveDraft(){
+      // collect any current inputs
+      collectApplyInputs();
+      const drafts = JSON.parse(localStorage.getItem(LS.drafts) || '[]');
+      const id = 'draft_' + state.currentApply + '_' + (state.user ? state.user.username : 'anon');
+      const draft = { id, jobId: state.currentApply, username: state.user.username, data: state.applyForm, updated: new Date().toISOString() };
+      // replace if exists
+      const existed = drafts.findIndex(d=>d.id===id);
+      if(existed >=0) drafts[existed] = draft; else drafts.unshift(draft);
+      localStorage.setItem(LS.drafts, JSON.stringify(drafts));
+      alert('Draft saved locally.');
+    }
+
+    function submitApplication(){
+      collectApplyInputs();
+      // very basic validation
+      if(!state.applyForm.name || !state.applyForm.email){
+        alert('Please provide your name and email before submitting.');
+        state.applyStep = 1;
+        renderApplyStep();
+        updateStepsUI();
+        return;
+      }
+      // Save to localStorage as a submitted application
+      const apps = JSON.parse(localStorage.getItem(LS.applications) || '[]');
+      const app = {
+        id: 'app_' + state.currentApply + '_' + state.user.username + '_' + Date.now(),
+        username: state.user.username,
+        jobId: state.currentApply,
+        created: new Date().toISOString(),
+        form: state.applyForm
+      };
+      apps.unshift(app);
+      localStorage.setItem(LS.applications, JSON.stringify(apps));
+      // remove any draft for this job/user
+      const drafts = JSON.parse(localStorage.getItem(LS.drafts) || '[]').filter(d=> !(d.jobId===state.currentApply && d.username===state.user.username));
+      localStorage.setItem(LS.drafts, JSON.stringify(drafts));
+      alert('Application submitted — this is a demo, so the application is stored locally in your browser.');
+      closeApply();
+      renderJobs();
+    }
+
+    function collectApplyInputs(){
+      // read fields depending on step
+      if(state.applyStep === 1 || true){
+        const name = document.getElementById('af_name') ? document.getElementById('af_name').value.trim() : (state.applyForm.name || '');
+        const phone = document.getElementById('af_phone') ? document.getElementById('af_phone').value.trim() : (state.applyForm.phone || '');
+        const email = document.getElementById('af_email') ? document.getElementById('af_email').value.trim() : (state.applyForm.email || '');
+        state.applyForm.name = name;
+        state.applyForm.phone = phone;
+        state.applyForm.email = email;
+      }
+      if(state.applyStep === 3 || true){
+        const q1 = document.getElementById('q1') ? document.getElementById('q1').value.trim() : (state.applyForm.questions.q1 || '');
+        const q2 = document.getElementById('q2') ? document.getElementById('q2').value.trim() : (state.applyForm.questions.q2 || '');
+        state.applyForm.questions = { q1, q2 };
+      }
+      // resume is captured via FileReader handler when selected
+    }
+
+    /***********************
+     * View applications
+     ***********************/
+    function viewApplications(){
+      if(!state.user){ alert('Sign in to view applications'); return; }
+      const apps = JSON.parse(localStorage.getItem(LS.applications) || '[]').filter(a=>a.username===state.user.username);
+      if(!apps.length){ alert('You have not applied to any demo jobs yet.'); return; }
+      let out = 'Your demo applications:\\n\\n';
+      apps.forEach(a=>{
+        const job = JOBS.find(j=>j.id===a.jobId);
+        out += `• ${job ? job.title : a.jobId} at ${job ? job.company : 'Unknown'} — submitted ${new Date(a.created).toLocaleString()}\\n`;
+      });
+      alert(out);
+    }
+
+    /***********************
+     * Utility helpers
+     ***********************/
+    function escapeHtml(s){ if(!s) return ''; return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'); }
+    function escapeAttr(s){ return (s||'').replaceAll('"','&quot;'); }
+
+    // small utility to use a saved search label
+    function useSaved(label){
+      // label format 'title | loc' where '*' means wildcard
+      const [title, loc] = label.split('|').map(x=>x.trim());
+      document.getElementById('qTitle').value = title === '*' ? '' : title;
+      document.getElementById('qLoc').value = loc === '*' ? '' : loc;
+      doSearch();
+    }
+
+    // small polyfill for String.replaceAll in older browsers
+    if(!String.prototype.replaceAll){
+      String.prototype.replaceAll = function(search, replacement){
+        return this.split(search).join(replacement);
+      };
+    }
+
+    // expose some functions for debug in console
+    window.renderJobs = renderJobs;
+    window.startApply = startApply;
+    window.toggleLogin = toggleLogin;
+    window.viewApplications = viewApplications;
+    window.saveDraft = saveDraft;
+    window.closeApply = closeApply;
+  </script>
+</body>
+</html>
